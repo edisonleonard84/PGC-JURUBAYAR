@@ -166,7 +166,7 @@
         </div>
         <label class="mt-5 block text-sm font-medium">
           Atau pilih foto penerima dari perangkat
-          <input id="kpm-file" type="file" accept="image/*" capture="user" class="mt-2 block w-full rounded border border-slate-300 p-2 text-sm">
+          <input id="kpm-file" type="file" accept="image/*" capture="environment" class="mt-2 block w-full rounded border border-slate-300 p-2 text-sm">
         </label>
         <img id="kpm-preview" alt="Pratinjau foto penerima" class="mt-4 hidden max-h-80 max-w-full rounded-lg border object-contain">
         <div id="kpm-message" role="status" aria-live="polite" class="mt-3 hidden rounded border p-3 text-sm"></div>
@@ -1039,8 +1039,9 @@
       startButton.disabled = true;
       startButton.textContent = 'Membuka kamera...';
       try {
+        const facingMode = type === 'kpm' ? { exact: 'environment' } : { ideal: 'environment' };
         photoStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: type === 'ktp' ? 'environment' : 'user' } },
+          video: { facingMode },
           audio: false
         });
         activePhotoType = type;
