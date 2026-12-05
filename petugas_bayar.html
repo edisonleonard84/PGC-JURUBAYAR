@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>APLIKASI PGC PEMBAYARAN</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <script src="./offline-storage.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+  <main id="login-view" class="min-h-screen flex items-center justify-center p-4">
+    <form id="login-form" class="w-full max-w-md rounded-xl bg-white p-6 shadow-lg space-y-4">
+      <div>
+        <img src="./PosIND_Main%20Color.png" alt="POS IND" class="mb-4 h-16 w-auto object-contain">
+        <h1 class="text-2xl font-semibold">APLIKASI PGC PEMBAYARAN</h1>
+        <p class="mt-1 text-sm text-slate-500">Masuk menggunakan akun petugas yang terdaftar.</p>
+      </div>
+      <label class="block text-sm font-medium">
+        Username
+        <input id="login-username" type="text" autocomplete="username" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </label>
+      <label class="block text-sm font-medium">
+        Password
+        <input id="login-password" type="password" autocomplete="current-password" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </label>
+      <div id="login-message" role="alert" class="hidden rounded border p-3 text-sm"></div>
+      <button id="login-button" type="submit" class="w-full rounded bg-blue-600 px-4 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+        Masuk
+      </button>
+    </form>
+  </main>
+
+  <div id="app-view" class="hidden min-h-screen flex flex-col">
+    <header class="shrink-0 bg-slate-900 text-white shadow">
+      <div class="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wide text-orange-300">POS IND · POS GIRO CASH</div>
+          <h1 class="font-semibold">Pembayaran Penerima</h1>
+        </div>
+        <div class="flex items-center gap-3 text-sm">
+          <span id="network-status" role="status" class="rounded bg-slate-800 px-2 py-1 text-xs">Memeriksa jaringan...</span>
+          <span id="user-info" class="text-slate-300"></span>
+          <button id="logout-button" type="button" class="rounded bg-red-600 px-3 py-1.5 hover:bg-red-700">Keluar</button>
+        </div>
+      </div>
+      <nav class="border-t border-slate-700">
+        <div class="mx-auto flex max-w-4xl flex-wrap gap-2 px-4 py-2">
+          <button type="button" data-menu-target="awal" aria-current="page" class="inline-flex items-center gap-2 rounded bg-slate-800 px-3 py-1.5 text-sm hover:bg-slate-700">
+            <i class="fa-solid fa-house text-orange-300" aria-hidden="true"></i>
+            Awal
+          </button>
+          <button type="button" data-menu-target="pembayaran" class="inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm hover:bg-slate-800">
+            <i class="fa-solid fa-money-bill-transfer text-orange-300" aria-hidden="true"></i>
+            Pembayaran
+          </button>
+          <button type="button" data-menu-target="rincian" class="inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm hover:bg-slate-800">
+            <i class="fa-solid fa-table-list text-orange-300" aria-hidden="true"></i>
+            Rincian Pembayaran
+          </button>
+          <button type="button" data-menu-target="pending" class="inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm hover:bg-slate-800">
+            <i class="fa-solid fa-cloud-arrow-up text-orange-300" aria-hidden="true"></i>
+            Belum Terupload
+            <span id="pending-count" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs">0</span>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <main class="mx-auto w-full max-w-4xl flex-1 p-4 sm:p-6">
+      <section id="menu-awal" class="rounded-xl bg-white p-6 shadow sm:p-8">
+        <h2 class="text-xl font-semibold">SELAMAT DATANG DI APLIKASI PEMBAYAN BANSOS BLT</h2>
+        <p class="mt-3 text-slate-600"><strong id="welcome-officer" class="font-bold text-slate-900"></strong></p>
+        <div class="mt-6 border-t border-slate-200 pt-4">
+          <p class="text-sm text-slate-600">Sinkronkan data penerima saat online agar pencarian dan pembayaran dapat dilanjutkan tanpa jaringan.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button id="sync-beneficiaries-button" type="button" class="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+              <i class="fa-solid fa-cloud-arrow-down mr-1" aria-hidden="true"></i>
+              Sinkronkan Data KPM
+            </button>
+            <button id="choose-pgc-folder-button" type="button" class="rounded border border-slate-300 px-4 py-2 text-sm font-semibold hover:bg-slate-50">
+              <i class="fa-solid fa-folder-plus mr-1" aria-hidden="true"></i>
+              Siapkan Folder PGC
+            </button>
+          </div>
+          <div id="offline-status-message" role="status" aria-live="polite" class="mt-3 rounded border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">Masuk dengan jaringan, lalu sinkronkan data penerima sebelum digunakan offline.</div>
+        </div>
+      </section>
+
+      <section id="menu-pembayaran" class="hidden">
+      <div class="mb-4 flex items-center gap-2 text-xs font-medium sm:text-sm" aria-label="Tahapan pembayaran">
+        <span id="step-label-scan" class="rounded-full bg-blue-600 px-3 py-1 text-white">1. Cari penerima</span>
+        <span class="text-slate-400">→</span>
+        <span id="step-label-ktp" class="rounded-full bg-slate-200 px-3 py-1 text-slate-600">2. Foto KTP</span>
+        <span class="text-slate-400">→</span>
+        <span id="step-label-kpm" class="rounded-full bg-slate-200 px-3 py-1 text-slate-600">3. Foto penerima</span>
+      </div>
+
+      <section id="step-scan" class="flow-step rounded-xl bg-white p-5 shadow sm:p-6">
+        <h2 class="text-xl font-semibold">Cari data penerima</h2>
+        <p class="mt-1 text-sm text-slate-500">Scan barcode NIK atau masukkan 16 angka NIK secara manual.</p>
+
+        <div class="mt-5 space-y-3">
+          <button id="scan-button" type="button" class="inline-flex items-center gap-2 rounded bg-slate-800 px-4 py-2 text-white hover:bg-slate-700">
+            <i class="fa-solid fa-camera" aria-hidden="true"></i>
+            Scan barcode
+          </button>
+          <video id="scanner-video" class="hidden max-h-72 w-full rounded-lg bg-black object-contain" playsinline muted></video>
+          <form id="lookup-form" class="flex flex-col gap-2 sm:flex-row">
+            <input id="lookup-nik" type="text" inputmode="numeric" autocomplete="off" maxlength="16" pattern="[0-9]{16}" required placeholder="Masukkan NIK/Voucher 16 digit" class="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button id="lookup-button" type="submit" class="rounded bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+              Cari Data
+            </button>
+          </form>
+          <div id="scan-message" role="status" aria-live="polite" class="hidden rounded border p-3 text-sm"></div>
+        </div>
+      </section>
+
+      <section id="step-details" class="flow-step hidden rounded-xl bg-white p-5 shadow sm:p-6">
+        <h2 class="text-xl font-semibold">Data penerima</h2>
+        <div id="offline-beneficiary-notice" class="mt-3 hidden rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"></div>
+        <dl id="beneficiary-details" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2"></dl>
+        <div id="already-paid-message" class="mt-4 hidden rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"></div>
+        <div class="mt-6 flex flex-wrap justify-between gap-3">
+          <button type="button" data-go-to="scan" class="rounded border border-slate-300 px-4 py-2 hover:bg-slate-50">Kembali</button>
+          <button id="details-next" type="button" class="rounded bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+        </div>
+      </section>
+
+      <section id="step-ktp" class="flow-step hidden rounded-xl bg-white p-5 shadow sm:p-6">
+        <h2 class="text-xl font-semibold">Foto identitas KTP</h2>
+        <p class="mt-1 text-sm text-slate-500">Pastikan tulisan dan foto pada KTP terlihat jelas.</p>
+        <button id="ktp-camera-start" type="button" class="mt-4 rounded bg-slate-800 px-4 py-2 text-white hover:bg-slate-700">
+          <i class="fa-solid fa-camera mr-1" aria-hidden="true"></i> Buka kamera
+        </button>
+        <div id="ktp-camera-container" class="mt-4 hidden">
+          <video id="ktp-camera" class="max-h-[28rem] w-full rounded-lg bg-black object-contain" autoplay playsinline muted></video>
+          <button id="ktp-capture" type="button" disabled class="mt-3 rounded bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+            <i class="fa-solid fa-circle-dot mr-1" aria-hidden="true"></i> Ambil Foto
+          </button>
+        </div>
+        <label class="mt-5 block text-sm font-medium">
+          Atau pilih foto KTP dari perangkat
+          <input id="ktp-file" type="file" accept="image/*" capture="environment" class="mt-2 block w-full rounded border border-slate-300 p-2 text-sm">
+        </label>
+        <img id="ktp-preview" alt="Pratinjau foto KTP" class="mt-4 hidden max-h-80 max-w-full rounded-lg border object-contain">
+        <div id="ktp-message" role="status" aria-live="polite" class="mt-3 hidden rounded border p-3 text-sm"></div>
+        <div class="mt-6 flex flex-wrap justify-between gap-3">
+          <button type="button" data-go-to="details" class="rounded border border-slate-300 px-4 py-2 hover:bg-slate-50">Kembali</button>
+          <button id="ktp-next" type="button" disabled class="rounded bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">Next</button>
+        </div>
+      </section>
+
+      <section id="step-kpm" class="flow-step hidden rounded-xl bg-white p-5 shadow sm:p-6">
+        <h2 class="text-xl font-semibold">Foto penerima</h2>
+        <p class="mt-1 text-sm text-slate-500">Ambil foto penerima bantuan dengan wajah terlihat jelas.</p>
+        <button id="kpm-camera-start" type="button" class="mt-4 rounded bg-slate-800 px-4 py-2 text-white hover:bg-slate-700">
+          <i class="fa-solid fa-camera mr-1" aria-hidden="true"></i> Buka kamera
+        </button>
+        <div id="kpm-camera-container" class="mt-4 hidden">
+          <video id="kpm-camera" class="max-h-[28rem] w-full rounded-lg bg-black object-contain" autoplay playsinline muted></video>
+          <button id="kpm-capture" type="button" disabled class="mt-3 rounded bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
+            <i class="fa-solid fa-circle-dot mr-1" aria-hidden="true"></i> Ambil Foto
+          </button>
+        </div>
+        <label class="mt-5 block text-sm font-medium">
+          Atau pilih foto penerima dari perangkat
+          <input id="kpm-file" type="file" accept="image/*" capture="user" class="mt-2 block w-full rounded border border-slate-300 p-2 text-sm">
+        </label>
+        <img id="kpm-preview" alt="Pratinjau foto penerima" class="mt-4 hidden max-h-80 max-w-full rounded-lg border object-contain">
+        <div id="kpm-message" role="status" aria-live="polite" class="mt-3 hidden rounded border p-3 text-sm"></div>
+        <div class="mt-6 flex flex-wrap justify-between gap-3">
+          <button type="button" data-go-to="ktp" class="rounded border border-slate-300 px-4 py-2 hover:bg-slate-50">Kembali</button>
+          <button id="submit-payout" type="button" disabled class="rounded bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50">
+            <i class="fa-solid fa-cloud-arrow-up mr-1" aria-hidden="true"></i>
+            Upload / Kirim
+          </button>
+        </div>
+      </section>
+
+      <section id="step-done" class="flow-step hidden rounded-xl bg-white p-8 text-center shadow">
+        <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+          <i class="fa-solid fa-check text-2xl" aria-hidden="true"></i>
+        </div>
+        <h2 id="done-title" class="mt-4 text-xl font-semibold">Pembayaran berhasil dicatat</h2>
+        <p id="done-message" class="mt-2 text-sm text-slate-600"></p>
+        <p id="done-status" class="mt-3 hidden rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"></p>
+        <button id="new-payout-button" type="button" class="mt-6 rounded bg-blue-600 px-5 py-2 font-semibold text-white hover:bg-blue-700">Pembayaran berikutnya</button>
+      </section>
+      </section>
+
+      <section id="menu-rincian" class="hidden rounded-xl bg-white p-5 shadow sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold">Rincian Pembayaran</h2>
+            <p class="mt-1 text-sm text-slate-500">Data pembayaran yang dicatat oleh petugas login pada rentang tanggal yang dipilih.</p>
+          </div>
+          <button id="report-refresh-button" type="button" class="inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-semibold hover:bg-slate-50 disabled:opacity-50">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+            Refresh Data
+          </button>
+        </div>
+
+        <form id="payment-report-form" class="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label class="block text-sm font-medium">
+            Tanggal awal
+            <input id="report-start-date" type="date" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </label>
+          <label class="block text-sm font-medium">
+            Tanggal akhir
+            <input id="report-end-date" type="date" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </label>
+          <label class="block text-sm font-medium lg:col-span-1">
+            Cari NIK/Voucher
+            <input id="report-search" type="search" autocomplete="off" placeholder="Masukkan NIK atau voucher" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+          </label>
+          <div class="flex items-end">
+            <button id="report-search-button" type="submit" class="w-full rounded bg-blue-600 px-4 py-2 font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+              Terapkan Filter
+            </button>
+          </div>
+        </form>
+
+        <div id="payment-report-message" role="alert" aria-live="polite" class="mt-4 hidden rounded border p-3 text-sm"></div>
+        <p id="payment-report-empty" class="mt-4 hidden rounded bg-slate-50 p-4 text-sm text-slate-600">Tidak ada data pembayaran untuk filter yang dipilih.</p>
+
+        <div class="mt-5 overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+              <tr>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">Nomor</th>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">NIK/Voucher</th>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">Nama</th>
+                <th scope="col" class="px-3 py-3">Alamat</th>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">Nominal</th>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">Tanggal bayar</th>
+              </tr>
+            </thead>
+            <tbody id="payment-report-rows" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div class="rounded-lg bg-blue-50 p-4">
+            <div class="text-sm text-slate-600">Jumlah KPM bayar</div>
+            <div id="payment-report-count" class="mt-1 text-xl font-bold text-slate-900">0</div>
+          </div>
+          <div class="rounded-lg bg-emerald-50 p-4">
+            <div class="text-sm text-slate-600">Total nominal bayar</div>
+            <div id="payment-report-total" class="mt-1 text-xl font-bold text-slate-900">Rp0</div>
+          </div>
+        </div>
+      </section>
+
+      <section id="menu-pending" class="hidden rounded-xl bg-white p-5 shadow sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="text-xl font-semibold">Pembayaran Belum Terupload</h2>
+            <p class="mt-1 text-sm text-slate-500">Pembayaran offline tersimpan terenkripsi di perangkat sampai server mengonfirmasi upload.</p>
+          </div>
+          <button id="retry-pending-button" type="button" class="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
+            <i class="fa-solid fa-cloud-arrow-up mr-1" aria-hidden="true"></i>
+            Upload Ulang
+          </button>
+        </div>
+        <div id="pending-status-message" role="status" aria-live="polite" class="mt-4 hidden rounded border p-3 text-sm"></div>
+        <p id="pending-empty" class="mt-4 hidden rounded bg-slate-50 p-4 text-sm text-slate-600">Tidak ada pembayaran yang menunggu upload.</p>
+        <div class="mt-5 overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+              <tr>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">Nomor</th>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">NIK/Voucher</th>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">Nama</th>
+                <th scope="col" class="whitespace-nowrap px-3 py-3">Waktu disimpan</th>
+                <th scope="col" class="px-3 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody id="pending-payment-rows" class="divide-y divide-slate-200 bg-white"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec';
+    const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
+    const OFFLINE_CACHE_PAGE_SIZE = 250;
+    let currentUser = null;
+    let offlineEncryptionKey = '';
+    let beneficiary = null;
+    let ktpPhoto = '';
+    let kpmPhoto = '';
+    let scannerStream = null;
+    let scannerActive = false;
+    let scannerFrame = 0;
+    let barcodeDetector = null;
+    let zxingReader = null;
+    let zxingControls = null;
+    let zxingBrowserPromise = null;
+    let photoStream = null;
+    let activePhotoType = null;
+    let cacheSyncInProgress = false;
+    let pendingSyncInProgress = false;
+
+    const byId = id => document.getElementById(id);
+
+    async function callApi(payload) {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(`Permintaan gagal (HTTP ${response.status}).`);
+      return response.json();
+    }
+
+    function showMessage(element, text, isError = false) {
+      element.textContent = text;
+      element.className = `rounded border p-3 text-sm ${isError
+        ? 'border-red-300 bg-red-50 text-red-800'
+        : 'border-emerald-300 bg-emerald-50 text-emerald-800'}`;
+    }
+
+    function getPayoutErrorMessage(error) {
+      const message = error && error.message ? error.message : String(error);
+      if (isNetworkFailure(error)) {
+        return 'Koneksi ke server tidak tersedia. Periksa jaringan; pembayaran offline tetap tersimpan di perangkat.';
+      }
+      if (/aksi tidak dikenali/i.test(message)) {
+        return 'Apps Script aktif belum mengenali aksi pembayaran offline. Deploy ulang bansos_script.js yang memuat payoutGetDetails dan payoutSyncData; jika URL deployment berubah, perbarui API_URL di petugas_bayar.html.';
+      }
+      if (/DriveApp\.get(?:RootFolder|FolderById)|izin untuk memanggil DriveApp|auth\/drive/i.test(message)) {
+        return 'Akses Google Drive belum diotorisasi. Pemilik Apps Script perlu menjalankan authorizePayoutDrive() di editor Apps Script, menyetujui izin Drive, lalu deploy ulang web app dengan opsi "Execute as: Me".';
+      }
+      return message;
+    }
+
+    function isNetworkFailure(error) {
+      return error instanceof TypeError ||
+        /failed to fetch|networkerror|load failed/i.test(String(error && error.message || error));
+    }
+
+    function setOfflineStatus(text, isError = false) {
+      const element = byId('offline-status-message');
+      element.textContent = text;
+      element.className = `mt-3 rounded border p-3 text-sm ${isError
+        ? 'border-red-300 bg-red-50 text-red-800'
+        : 'border-slate-200 bg-slate-50 text-slate-700'}`;
+    }
+
+    function updateNetworkStatus() {
+      const element = byId('network-status');
+      const online = navigator.onLine;
+      element.textContent = online ? 'Online' : 'Offline';
+      element.className = `rounded px-2 py-1 text-xs ${online
+        ? 'bg-emerald-700 text-white'
+        : 'bg-amber-500 text-slate-900'}`;
+    }
+
+    function activateLoggedInUser() {
+      byId('user-info').textContent = `${currentUser.nama_petugas || currentUser.username} · ${currentUser.kantor || 'Kantor'}`;
+      byId('welcome-officer').textContent = currentUser.nama_petugas || currentUser.username;
+      setReportDateDefaults();
+      byId('login-view').classList.add('hidden');
+      byId('app-view').classList.remove('hidden');
+      resetPayoutFlow();
+      setActiveMenu('awal');
+      loadPendingPayments();
+      updateNetworkStatus();
+    }
+
+    function getPayoutLocation() {
+      if (!navigator.geolocation) {
+        return Promise.reject(new Error('Lokasi tidak dapat diakses. Buka aplikasi melalui HTTPS pada perangkat yang mendukung GPS.'));
+      }
+
+      return new Promise((resolve, reject) => {
+        navigator.geolocation.getCurrentPosition(
+          position => resolve({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude
+          }),
+          error => {
+            if (error.code === error.PERMISSION_DENIED) {
+              reject(new Error('Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini, lalu coba upload kembali.'));
+            } else if (error.code === error.POSITION_UNAVAILABLE) {
+              reject(new Error('Lokasi perangkat tidak tersedia. Periksa GPS atau layanan lokasi, lalu coba kembali.'));
+            } else if (error.code === error.TIMEOUT) {
+              reject(new Error('Pengambilan lokasi terlalu lama. Pastikan GPS aktif dan coba kembali.'));
+            } else {
+              reject(new Error('Lokasi tidak dapat diperoleh. Periksa izin lokasi dan coba kembali.'));
+            }
+          },
+          { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+        );
+      });
+    }
+
+    byId('login-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = byId('login-button');
+      const message = byId('login-message');
+      message.classList.add('hidden');
+      button.disabled = true;
+      button.textContent = 'Memverifikasi...';
+      try {
+        const username = byId('login-username').value.trim();
+        const password = byId('login-password').value;
+        const result = await callApi({
+          action: 'payoutLogin',
+          username,
+          password
+        });
+        if (result.status !== 'success') throw new Error(result.message || 'Login gagal.');
+        currentUser = result.user;
+        try {
+          if (!window.PgcOffline) throw new Error('Modul penyimpanan offline tidak tersedia.');
+          offlineEncryptionKey = await PgcOffline.deriveEncryptionKey(currentUser.username, password.trim());
+          sessionStorage.setItem(`pgc-offline-key:${currentUser.username}`, offlineEncryptionKey);
+          sessionStorage.setItem('pgc-payout-user', JSON.stringify(currentUser));
+        } catch (storageError) {
+          offlineEncryptionKey = '';
+          console.error('Cache login terenkripsi tidak dapat disiapkan:', storageError);
+          setOfflineStatus(`Login berhasil, tetapi penyimpanan offline tidak siap: ${storageError.message || String(storageError)}`, true);
+        }
+        byId('login-form').reset();
+        activateLoggedInUser();
+        if (offlineEncryptionKey && navigator.onLine) {
+          refreshBeneficiaryCache();
+          syncPendingPayments();
+        }
+      } catch (error) {
+        showMessage(message, getPayoutErrorMessage(error), true);
+        message.classList.remove('hidden');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Masuk';
+      }
+    });
+
+    byId('lookup-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      await lookupBeneficiary(byId('lookup-nik').value);
+    });
+
+    async function lookupBeneficiary(rawNik) {
+      const identifier = extractNIK(rawNik);
+      const button = byId('lookup-button');
+      const message = byId('scan-message');
+      message.classList.add('hidden');
+      if (!/^\d{16}$/.test(identifier)) {
+        showMessage(message, 'Masukkan NIK atau voucher yang terdiri dari 16 angka.', true);
+        message.classList.remove('hidden');
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = 'Mencari...';
+      try {
+        let data;
+        let foundOffline = !navigator.onLine;
+        if (foundOffline) {
+          data = await findCachedBeneficiary(identifier);
+        } else {
+          try {
+            const result = await callApi({
+              action: 'payoutFindKpm',
+              sessionToken: currentUser.sessionToken,
+              nik: identifier
+            });
+            if (result.status !== 'success') throw new Error(result.message || 'Data tidak ditemukan.');
+            data = result.data;
+          } catch (error) {
+            if (!isNetworkFailure(error)) throw error;
+            foundOffline = true;
+            data = await findCachedBeneficiary(identifier);
+          }
+        }
+
+        beneficiary = data;
+        const offlineNotice = byId('offline-beneficiary-notice');
+        offlineNotice.textContent = foundOffline
+          ? 'Jaringan tidak tersedia. Data penerima diambil dari cache terenkripsi terakhir di perangkat; status bayar dapat berubah sampai tersinkron.'
+          : '';
+        offlineNotice.classList.toggle('hidden', !foundOffline);
+        renderBeneficiaryDetails();
+        showStep('details');
+      } catch (error) {
+        showMessage(message, getPayoutErrorMessage(error), true);
+        message.classList.remove('hidden');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Cari Data';
+      }
+    }
+
+    async function findCachedBeneficiary(identifier) {
+      if (!window.PgcOffline || !offlineEncryptionKey) {
+        throw new Error('Cache offline belum tersedia. Sambungkan internet dan sinkronkan data KPM terlebih dahulu.');
+      }
+      const cached = await PgcOffline.getCachedBeneficiaries(currentUser.username, offlineEncryptionKey);
+      const digitsOnly = value => String(value || '').replace(/\D/g, '');
+      const matches = cached.filter(record =>
+        digitsOnly(record.nik) === identifier ||
+        digitsOnly(record.voucher) === identifier
+      );
+      if (matches.length === 0) {
+        throw new Error('Data tidak ditemukan di cache offline. Sambungkan internet untuk memperbarui data KPM.');
+      }
+      if (matches.length > 1) {
+        throw new Error('NIK atau voucher ditemukan lebih dari satu kali di cache. Sinkronkan ulang dan hubungi administrator.');
+      }
+      return matches[0];
+    }
+
+    function extractNIK(value) {
+      const rawValue = String(value || '').trim();
+      const matches = rawValue.match(/\d{16}/g);
+      return matches && matches.length === 1 ? matches[0] : rawValue;
+    }
+
+    function renderBeneficiaryDetails() {
+      const fields = [
+        ['NIK', beneficiary.nik],
+        ['VOUCHER', beneficiary.voucher],
+        ['NAMA', beneficiary.nama],
+        ['ALAMAT', beneficiary.alamat],
+        ['DESA', beneficiary.desa],
+        ['KEC', beneficiary.kec],
+        ['KAB', beneficiary.kab],
+        ['NOMINAL', new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(beneficiary.nominal || 0)]
+      ];
+      const details = byId('beneficiary-details');
+      details.replaceChildren();
+      fields.forEach(([label, value]) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'rounded-lg bg-slate-50 p-3';
+        const term = document.createElement('dt');
+        term.className = 'text-xs font-semibold uppercase text-slate-500';
+        term.textContent = label;
+        const description = document.createElement('dd');
+        description.className = 'mt-1 break-words font-medium';
+        description.textContent = value || '-';
+        wrapper.append(term, description);
+        details.appendChild(wrapper);
+      });
+
+      const paidMessage = byId('already-paid-message');
+      const nextButton = byId('details-next');
+      if (beneficiary.alreadyPaid) {
+        paidMessage.textContent = `Status penerima sudah ${beneficiary.statusBayar || 'Terbayar'}. Pembayaran ulang tidak dapat diproses.`;
+        paidMessage.classList.remove('hidden');
+        nextButton.disabled = true;
+      } else {
+        paidMessage.classList.add('hidden');
+        nextButton.disabled = false;
+      }
+    }
+
+    function showStep(step) {
+      stopBarcodeScanner();
+      stopPhotoCamera();
+      document.querySelectorAll('.flow-step').forEach(section => section.classList.add('hidden'));
+      byId(`step-${step}`).classList.remove('hidden');
+      const activeLabel = step === 'ktp' ? 'ktp' : step === 'kpm' ? 'kpm' : 'scan';
+      ['scan', 'ktp', 'kpm'].forEach(label => {
+        byId(`step-label-${label}`).className = label === activeLabel
+          ? 'rounded-full bg-blue-600 px-3 py-1 text-white'
+          : 'rounded-full bg-slate-200 px-3 py-1 text-slate-600';
+      });
+    }
+
+    function setActiveMenu(menu) {
+      ['awal', 'pembayaran', 'rincian', 'pending'].forEach(name => {
+        byId(`menu-${name}`).classList.toggle('hidden', name !== menu);
+      });
+      document.querySelectorAll('[data-menu-target]').forEach(button => {
+        const isActive = button.dataset.menuTarget === menu;
+        button.className = `inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm ${isActive ? 'bg-slate-800' : ''} hover:bg-slate-800`;
+        if (isActive) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      });
+      if (menu !== 'pembayaran') {
+        stopBarcodeScanner();
+        stopPhotoCamera();
+      }
+    }
+
+    function getPayoutDateString(date = new Date()) {
+      const dateAtServerTimezone = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+      const year = dateAtServerTimezone.getUTCFullYear();
+      const month = String(dateAtServerTimezone.getUTCMonth() + 1).padStart(2, '0');
+      const day = String(dateAtServerTimezone.getUTCDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function setReportDateDefaults() {
+      const today = getPayoutDateString();
+      byId('report-start-date').value = today;
+      byId('report-end-date').value = today;
+    }
+
+    document.querySelectorAll('[data-menu-target]').forEach(button => {
+      button.addEventListener('click', () => {
+        const menu = button.dataset.menuTarget;
+        setActiveMenu(menu);
+        if (menu === 'rincian') loadPaymentReport();
+        if (menu === 'pending') loadPendingPayments();
+      });
+    });
+
+    byId('payment-report-form').addEventListener('submit', event => {
+      event.preventDefault();
+      loadPaymentReport();
+    });
+    byId('report-refresh-button').addEventListener('click', loadPaymentReport);
+
+    byId('sync-beneficiaries-button').addEventListener('click', refreshBeneficiaryCache);
+    byId('choose-pgc-folder-button').addEventListener('click', preparePgcFolders);
+    byId('retry-pending-button').addEventListener('click', syncPendingPayments);
+
+    async function refreshBeneficiaryCache() {
+      if (cacheSyncInProgress) return;
+      if (!currentUser || !offlineEncryptionKey || !window.PgcOffline) {
+        setOfflineStatus('Login online diperlukan untuk menyiapkan penyimpanan cache terenkripsi.', true);
+        return;
+      }
+      if (!navigator.onLine) {
+        setOfflineStatus('Tidak ada jaringan. Sambungkan internet untuk menyinkronkan data penerima.', true);
+        return;
+      }
+
+      const button = byId('sync-beneficiaries-button');
+      cacheSyncInProgress = true;
+      button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true"></i> Menyinkronkan...';
+      setOfflineStatus('Mengambil data penerima dan menyimpannya secara terenkripsi di perangkat.');
+      try {
+        const revision = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        let offset = 0;
+        let total = 0;
+        let pageIndex = 0;
+        let hasMore = true;
+        while (hasMore) {
+          const result = await callApi({
+            action: 'payoutSyncData',
+            sessionToken: currentUser.sessionToken,
+            offset,
+            pageSize: OFFLINE_CACHE_PAGE_SIZE
+          });
+          if (result.status !== 'success') throw new Error(result.message || 'Data KPM gagal disinkronkan.');
+          if (!Array.isArray(result.data)) throw new Error('Respons sinkronisasi tidak berisi daftar penerima yang valid.');
+          await PgcOffline.saveCachePage(currentUser.username, revision, pageIndex, result.data, offlineEncryptionKey);
+          total = Number(result.total) || 0;
+          const previousOffset = offset;
+          offset = Number(result.nextOffset);
+          if (!Number.isInteger(offset) || offset < 0) throw new Error('Posisi halaman sinkronisasi tidak valid.');
+          hasMore = Boolean(result.hasMore);
+          pageIndex += 1;
+          if (hasMore && (result.data.length === 0 || offset <= previousOffset)) {
+            throw new Error('Sinkronisasi berhenti karena server tidak mengirim halaman berikutnya yang valid.');
+          }
+        }
+        await PgcOffline.activateCache(currentUser.username, revision);
+        setOfflineStatus(`${new Intl.NumberFormat('id-ID').format(total)} data penerima tersimpan terenkripsi dan siap digunakan offline.`);
+      } catch (error) {
+        setOfflineStatus(getPayoutErrorMessage(error), true);
+      } finally {
+        cacheSyncInProgress = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fa-solid fa-cloud-arrow-down mr-1" aria-hidden="true"></i> Sinkronkan Data KPM';
+      }
+    }
+
+    async function preparePgcFolders() {
+      if (!currentUser || !window.PgcOffline) {
+        setOfflineStatus('Login terlebih dahulu sebelum menyiapkan folder PGC.', true);
+        return;
+      }
+      if (typeof window.showDirectoryPicker !== 'function') {
+        setOfflineStatus('Browser ini tidak mendukung pemilihan folder. Foto tetap akan disimpan terenkripsi di penyimpanan aplikasi.', true);
+        return;
+      }
+
+      const button = byId('choose-pgc-folder-button');
+      button.disabled = true;
+      try {
+        const parent = await window.showDirectoryPicker({ mode: 'readwrite' });
+        const pgc = await parent.getDirectoryHandle('PGC', { create: true });
+        const kpm = await pgc.getDirectoryHandle('KPM', { create: true });
+        const foto = await pgc.getDirectoryHandle('Foto', { create: true });
+        await PgcOffline.saveDirectoryHandles(currentUser.username, { kpm, foto });
+        setOfflineStatus('Folder PGC/KPM dan PGC/Foto siap. Foto yang diantrekan juga disimpan di sana.');
+      } catch (error) {
+        if (error.name === 'AbortError') {
+          setOfflineStatus('Pemilihan folder dibatalkan. Pembayaran offline tetap dapat menggunakan penyimpanan terenkripsi aplikasi.', true);
+        } else {
+          setOfflineStatus(`Folder PGC tidak dapat disiapkan: ${error.message || String(error)}`, true);
+        }
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function loadPendingPayments() {
+      const rows = byId('pending-payment-rows');
+      rows.replaceChildren();
+      if (!currentUser || !offlineEncryptionKey || !window.PgcOffline) {
+        const canReadQueue = Boolean(currentUser && offlineEncryptionKey && window.PgcOffline);
+        byId('pending-count').textContent = canReadQueue ? '0' : '-';
+        byId('pending-empty').textContent = canReadQueue
+          ? 'Tidak ada pembayaran yang menunggu upload.'
+          : 'Cache antrean tidak dapat dibuka. Masuk online dengan akun petugas untuk memulihkan sesi.';
+        byId('pending-empty').classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const pending = await PgcOffline.getPending(currentUser.username, offlineEncryptionKey);
+        byId('pending-empty').textContent = 'Tidak ada pembayaran yang menunggu upload.';
+        byId('pending-count').textContent = new Intl.NumberFormat('id-ID').format(pending.length);
+        byId('pending-empty').classList.toggle('hidden', pending.length > 0);
+        pending.forEach((payment, index) => {
+          const row = document.createElement('tr');
+          const numberCell = document.createElement('td');
+          numberCell.className = 'whitespace-nowrap px-3 py-3';
+          numberCell.textContent = String(index + 1);
+          const identityCell = document.createElement('td');
+          identityCell.className = 'whitespace-nowrap px-3 py-3';
+          identityCell.textContent = `${payment.nik || '-'} / ${payment.voucher || '-'}`;
+          const nameCell = document.createElement('td');
+          nameCell.className = 'px-3 py-3';
+          nameCell.textContent = payment.nama || '-';
+          const dateCell = document.createElement('td');
+          dateCell.className = 'whitespace-nowrap px-3 py-3';
+          dateCell.textContent = new Date(payment.createdAt).toLocaleString('id-ID');
+          const statusCell = document.createElement('td');
+          statusCell.className = 'min-w-52 px-3 py-3';
+          statusCell.textContent = payment.lastError ? `Perlu diperiksa: ${payment.lastError}` : 'Menunggu upload';
+          row.append(numberCell, identityCell, nameCell, dateCell, statusCell);
+          rows.appendChild(row);
+        });
+      } catch (error) {
+        byId('pending-empty').classList.add('hidden');
+        showPendingStatus(`Daftar pembayaran offline gagal dibaca: ${error.message || String(error)}`, true);
+      }
+    }
+
+    function showPendingStatus(text, isError = false) {
+      const element = byId('pending-status-message');
+      showMessage(element, text, isError);
+      element.classList.remove('hidden');
+    }
+
+    async function syncPendingPayments() {
+      if (pendingSyncInProgress) return;
+      if (!currentUser) return;
+      if (!offlineEncryptionKey || !window.PgcOffline) {
+        showPendingStatus('Penyimpanan offline tidak tersedia. Masuk online kembali untuk memulihkan sesi login.', true);
+        return;
+      }
+      if (!navigator.onLine) {
+        showPendingStatus('Tidak ada jaringan. Pembayaran tetap tersimpan di perangkat dan dapat dicoba lagi saat online.', true);
+        return;
+      }
+
+      pendingSyncInProgress = true;
+      const button = byId('retry-pending-button');
+      button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true"></i> Mengunggah...';
+      byId('pending-status-message').classList.add('hidden');
+      try {
+        const pending = await PgcOffline.getPending(currentUser.username, offlineEncryptionKey);
+        if (pending.length === 0) {
+          showPendingStatus('Tidak ada pembayaran yang menunggu upload.');
+          return;
+        }
+
+        let uploaded = 0;
+        let failed = 0;
+        const cleanupWarnings = [];
+        for (const payment of pending) {
+          if (!navigator.onLine) {
+            failed += 1;
+            break;
+          }
+          let result;
+          try {
+            result = await callApi({
+              action: 'payoutSubmit',
+              sessionToken: currentUser.sessionToken,
+              nik: payment.nik,
+              ktpPhoto: payment.ktpPhoto,
+              kpmPhoto: payment.kpmPhoto,
+              latitude: payment.latitude,
+              longitude: payment.longitude
+            });
+            if (result.status !== 'success') throw new Error(result.message || 'Server menolak pembayaran.');
+          } catch (error) {
+            const lastError = getPayoutErrorMessage(error);
+            await PgcOffline.savePending(currentUser.username, { ...payment, lastError }, offlineEncryptionKey);
+            failed += 1;
+            if (isNetworkFailure(error)) break;
+            continue;
+          }
+
+          try {
+            await PgcOffline.deletePending(payment.id);
+          } catch (error) {
+            console.error(`Pembayaran ${payment.nik} berhasil di server tetapi antrean lokal gagal dihapus:`, error);
+            await PgcOffline.savePending(currentUser.username, {
+              ...payment,
+              lastError: 'Server sudah mencatat pembayaran, tetapi antrean lokal belum dapat dihapus. Hubungi administrator sebelum mengupload ulang.'
+            }, offlineEncryptionKey);
+            failed += 1;
+            continue;
+          }
+          cleanupWarnings.push(...await removeLocalPhotoFiles(payment));
+          uploaded += 1;
+        }
+        const cleanupMessage = cleanupWarnings.length
+          ? ` Salinan folder lokal belum dapat dihapus: ${cleanupWarnings.join(' ')}`
+          : '';
+        showPendingStatus(`${uploaded} pembayaran berhasil diupload${failed ? `; ${failed} masih menunggu atau perlu diperiksa.` : '.'}${cleanupMessage}`, failed > 0 || cleanupWarnings.length > 0);
+      } catch (error) {
+        showPendingStatus(`Sinkronisasi pembayaran gagal: ${getPayoutErrorMessage(error)}`, true);
+      } finally {
+        pendingSyncInProgress = false;
+        button.disabled = false;
+        button.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1" aria-hidden="true"></i> Upload Ulang';
+        await loadPendingPayments();
+      }
+    }
+
+    async function removeLocalPhotoFiles(payment) {
+      const files = payment.localPhotoFiles || [];
+      if (files.length === 0) return [];
+      let handles;
+      try {
+        handles = await PgcOffline.getDirectoryHandles(currentUser.username);
+      } catch (error) {
+        return [`Folder PGC tidak dapat dibuka: ${error.message || String(error)}`];
+      }
+      if (!handles) return ['Folder PGC tidak tersedia pada perangkat ini.'];
+      const errors = [];
+      for (const file of files) {
+        const directory = file.kind === 'kpm' ? handles.kpm : handles.foto;
+        if (directory && typeof directory.removeEntry === 'function') {
+          try {
+            await directory.removeEntry(file.name);
+          } catch (error) {
+            if (error.name !== 'NotFoundError') {
+              console.error(`File lokal ${file.name} tidak dapat dihapus:`, error);
+              errors.push(`${file.name}: ${error.message || String(error)}`);
+            }
+          }
+        } else {
+          errors.push(`${file.name}: API penghapusan file tidak didukung.`);
+        }
+      }
+      return errors;
+    }
+
+    async function loadPaymentReport() {
+      const startDate = byId('report-start-date').value;
+      const endDate = byId('report-end-date').value;
+      const message = byId('payment-report-message');
+      const buttons = [byId('report-search-button'), byId('report-refresh-button')];
+      message.classList.add('hidden');
+      byId('payment-report-empty').classList.add('hidden');
+      byId('payment-report-rows').replaceChildren();
+      byId('payment-report-count').textContent = '0';
+      byId('payment-report-total').textContent = formatCurrency(0);
+
+      if (startDate > endDate) {
+        showMessage(message, 'Tanggal awal tidak boleh melewati tanggal akhir.', true);
+        message.classList.remove('hidden');
+        return;
+      }
+
+      buttons.forEach(button => { button.disabled = true; });
+      byId('report-search-button').textContent = 'Memuat...';
+      byId('report-refresh-button').innerHTML = '<i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Memuat...';
+      try {
+        const result = await callApi({
+          action: 'payoutGetDetails',
+          sessionToken: currentUser.sessionToken,
+          startDate,
+          endDate,
+          search: byId('report-search').value.trim()
+        });
+        if (result.status !== 'success') throw new Error(result.message || 'Rincian pembayaran gagal dimuat.');
+        renderPaymentReport(result.data || []);
+      } catch (error) {
+        showMessage(message, getPayoutErrorMessage(error), true);
+        message.classList.remove('hidden');
+      } finally {
+        buttons.forEach(button => { button.disabled = false; });
+        byId('report-search-button').textContent = 'Terapkan Filter';
+        byId('report-refresh-button').innerHTML = '<i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh Data';
+      }
+    }
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat('id-ID', {
+        style: 'currency',
+        currency: 'IDR',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      }).format(Number(value) || 0);
+    }
+
+    function renderPaymentReport(records) {
+      const rows = byId('payment-report-rows');
+      let totalNominal = 0;
+      records.forEach((record, index) => {
+        const row = document.createElement('tr');
+        row.className = 'align-top';
+        const numberCell = document.createElement('td');
+        numberCell.className = 'whitespace-nowrap px-3 py-3';
+        numberCell.textContent = String(index + 1);
+
+        const identityCell = document.createElement('td');
+        identityCell.className = 'whitespace-nowrap px-3 py-3';
+        const nik = document.createElement('div');
+        nik.textContent = `NIK: ${record.nik || '-'}`;
+        const voucher = document.createElement('div');
+        voucher.className = 'mt-1 text-xs text-slate-500';
+        voucher.textContent = `Voucher: ${record.voucher || '-'}`;
+        identityCell.append(nik, voucher);
+
+        const nameCell = document.createElement('td');
+        nameCell.className = 'px-3 py-3';
+        nameCell.textContent = record.nama || '-';
+        const addressCell = document.createElement('td');
+        addressCell.className = 'min-w-52 px-3 py-3';
+        addressCell.textContent = record.alamat || '-';
+        const nominal = Number(record.nominal) || 0;
+        totalNominal += nominal;
+        const nominalCell = document.createElement('td');
+        nominalCell.className = 'whitespace-nowrap px-3 py-3';
+        nominalCell.textContent = formatCurrency(nominal);
+        const dateCell = document.createElement('td');
+        dateCell.className = 'whitespace-nowrap px-3 py-3';
+        dateCell.textContent = formatPaymentDate(record.tanggalBayar);
+        row.append(numberCell, identityCell, nameCell, addressCell, nominalCell, dateCell);
+        rows.appendChild(row);
+      });
+
+      byId('payment-report-count').textContent = new Intl.NumberFormat('id-ID').format(records.length);
+      byId('payment-report-total').textContent = formatCurrency(totalNominal);
+      byId('payment-report-empty').classList.toggle('hidden', records.length > 0);
+    }
+
+    function formatPaymentDate(value) {
+      const text = String(value || '').trim();
+      const isoDate = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoDate) return `${isoDate[1]}-${isoDate[2]}-${isoDate[3]}`;
+      const localDate = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (localDate) {
+        return `${localDate[3]}-${localDate[2].padStart(2, '0')}-${localDate[1].padStart(2, '0')}`;
+      }
+      return text || '-';
+    }
+
+    function navigateToStep(step) {
+      showStep(step);
+      if (step === 'ktp' || step === 'kpm') startPhotoCamera(step);
+    }
+
+    byId('details-next').addEventListener('click', () => navigateToStep('ktp'));
+    byId('ktp-next').addEventListener('click', () => {
+      if (!ktpPhoto) {
+        showMessage(byId('ktp-message'), 'Foto KTP wajib diambil sebelum lanjut.', true);
+        byId('ktp-message').classList.remove('hidden');
+        return;
+      }
+      navigateToStep('kpm');
+    });
+
+    document.querySelectorAll('[data-go-to]').forEach(button => {
+      button.addEventListener('click', () => navigateToStep(button.dataset.goTo));
+    });
+
+    ['ktp', 'kpm'].forEach(type => {
+      byId(`${type}-camera-start`).addEventListener('click', () => startPhotoCamera(type));
+      byId(`${type}-capture`).addEventListener('click', () => capturePhoto(type));
+    });
+
+    byId('ktp-file').addEventListener('change', event => handlePhotoChange(event, 'ktp'));
+    byId('kpm-file').addEventListener('change', event => handlePhotoChange(event, 'kpm'));
+
+    async function handlePhotoChange(event, type) {
+      const file = event.target.files && event.target.files[0];
+      const message = byId(`${type}-message`);
+      const preview = byId(`${type}-preview`);
+      const button = byId(type === 'ktp' ? 'ktp-next' : 'submit-payout');
+      message.classList.add('hidden');
+      if (!file) return;
+
+      stopPhotoCamera();
+      button.disabled = true;
+      try {
+        const dataUrl = await compressPhoto(file);
+        storePhoto(type, dataUrl);
+      } catch (error) {
+        if (type === 'ktp') ktpPhoto = '';
+        else kpmPhoto = '';
+        preview.removeAttribute('src');
+        preview.classList.add('hidden');
+        showMessage(message, error.message || String(error), true);
+        message.classList.remove('hidden');
+      }
+    }
+
+    function storePhoto(type, dataUrl) {
+      if (type === 'ktp') ktpPhoto = dataUrl;
+      else kpmPhoto = dataUrl;
+      byId(`${type}-preview`).src = dataUrl;
+      byId(`${type}-preview`).classList.remove('hidden');
+      byId(`${type}-message`).classList.add('hidden');
+      byId(type === 'ktp' ? 'ktp-next' : 'submit-payout').disabled = false;
+    }
+
+    async function startPhotoCamera(type) {
+      stopPhotoCamera();
+      const message = byId(`${type}-message`);
+      const startButton = byId(`${type}-camera-start`);
+      const video = byId(`${type}-camera`);
+      message.classList.add('hidden');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showMessage(message, 'Kamera langsung tidak didukung pada alamat ini. Buka aplikasi melalui HTTPS atau pilih foto dari perangkat.', true);
+        message.classList.remove('hidden');
+        return;
+      }
+
+      startButton.disabled = true;
+      startButton.textContent = 'Membuka kamera...';
+      try {
+        photoStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: type === 'ktp' ? 'environment' : 'user' } },
+          audio: false
+        });
+        activePhotoType = type;
+        video.srcObject = photoStream;
+        byId(`${type}-camera-container`).classList.remove('hidden');
+        await video.play();
+        byId(`${type}-capture`).disabled = false;
+        startButton.classList.add('hidden');
+      } catch (error) {
+        stopPhotoCamera();
+        showMessage(message, `Kamera tidak dapat dibuka: ${error.message || String(error)}. Pilih foto dari perangkat atau izinkan akses kamera.`, true);
+        message.classList.remove('hidden');
+      } finally {
+        startButton.disabled = false;
+        if (!photoStream) {
+          startButton.innerHTML = '<i class="fa-solid fa-camera mr-1" aria-hidden="true"></i> Coba buka kamera';
+          startButton.classList.remove('hidden');
+        }
+      }
+    }
+
+    async function capturePhoto(type) {
+      if (!photoStream || activePhotoType !== type) return;
+      const video = byId(`${type}-camera`);
+      const captureButton = byId(`${type}-capture`);
+      const message = byId(`${type}-message`);
+      captureButton.disabled = true;
+      try {
+        const dataUrl = await compressImageSource(video);
+        storePhoto(type, dataUrl);
+        stopPhotoCamera();
+      } catch (error) {
+        showMessage(message, error.message || String(error), true);
+        message.classList.remove('hidden');
+        captureButton.disabled = false;
+      }
+    }
+
+    function stopPhotoCamera() {
+      if (photoStream) photoStream.getTracks().forEach(track => track.stop());
+      photoStream = null;
+      activePhotoType = null;
+      ['ktp', 'kpm'].forEach(type => {
+        const video = byId(`${type}-camera`);
+        video.pause();
+        video.srcObject = null;
+        byId(`${type}-camera-container`).classList.add('hidden');
+        byId(`${type}-capture`).disabled = true;
+        const startButton = byId(`${type}-camera-start`);
+        startButton.disabled = false;
+        startButton.innerHTML = '<i class="fa-solid fa-camera mr-1" aria-hidden="true"></i> Buka kamera';
+        startButton.classList.remove('hidden');
+      });
+    }
+
+    async function compressPhoto(file) {
+      if (!file.type.startsWith('image/')) throw new Error('Pilih file gambar untuk melanjutkan.');
+      const bitmap = await createImageBitmap(file);
+      try {
+        return await compressImageSource(bitmap);
+      } finally {
+        bitmap.close();
+      }
+    }
+
+    async function compressImageSource(source) {
+      const maxDimension = 1600;
+      const sourceWidth = source.videoWidth || source.width;
+      const sourceHeight = source.videoHeight || source.height;
+      if (!sourceWidth || !sourceHeight) throw new Error('Kamera belum siap. Tunggu sebentar lalu ambil foto lagi.');
+      const scale = Math.min(1, maxDimension / Math.max(sourceWidth, sourceHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(sourceWidth * scale));
+      canvas.height = Math.max(1, Math.round(sourceHeight * scale));
+      const context = canvas.getContext('2d');
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+      if (!blob) throw new Error('Foto gagal diproses. Silakan ambil ulang.');
+      if (blob.size > PHOTO_MAX_BYTES) throw new Error('Ukuran foto terlalu besar. Silakan ambil ulang dengan resolusi lebih rendah.');
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Foto gagal dibaca.'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    byId('scan-button').addEventListener('click', startBarcodeScanner);
+
+    function loadZXingBrowser() {
+      if (window.ZXingBrowser) return Promise.resolve(window.ZXingBrowser);
+      if (zxingBrowserPromise) return zxingBrowserPromise;
+
+      zxingBrowserPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://unpkg.com/@zxing/browser@0.1.5';
+        script.async = true;
+        script.onload = () => {
+          if (window.ZXingBrowser) resolve(window.ZXingBrowser);
+          else reject(new Error('Pemindai barcode tidak berhasil dimuat.'));
+        };
+        script.onerror = () => reject(new Error('Library pemindai tidak dapat dimuat. Periksa koneksi internet.'));
+        document.head.appendChild(script);
+      }).catch(error => {
+        zxingBrowserPromise = null;
+        throw error;
+      });
+
+      return zxingBrowserPromise;
+    }
+
+    async function startBarcodeScanner() {
+      const message = byId('scan-message');
+      message.classList.add('hidden');
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        const reason = window.isSecureContext
+          ? 'Browser atau perangkat ini tidak menyediakan akses kamera.'
+          : 'Akses kamera memerlukan koneksi HTTPS. Buka aplikasi dari alamat web yang aman.';
+        showMessage(message, `${reason} Masukkan NIK secara manual atau gunakan scanner barcode keyboard.`, true);
+        message.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        const video = byId('scanner-video');
+        video.classList.remove('hidden');
+        if (typeof BarcodeDetector !== 'undefined') {
+          const formats = await BarcodeDetector.getSupportedFormats();
+          barcodeDetector = new BarcodeDetector({ formats });
+          scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+          video.srcObject = scannerStream;
+          await video.play();
+          scannerActive = true;
+          scanBarcodeFrame();
+        } else {
+          const zxing = await loadZXingBrowser();
+          zxingReader = new zxing.BrowserMultiFormatReader();
+          scannerActive = true;
+          zxingControls = await zxingReader.decodeFromConstraints(
+            { video: { facingMode: { ideal: 'environment' } }, audio: false },
+            video,
+            result => {
+              if (result && scannerActive) handleScannedBarcode(result.getText());
+            }
+          );
+          if (!scannerActive) stopBarcodeScanner();
+        }
+      } catch (error) {
+        stopBarcodeScanner();
+        showMessage(message, `Kamera tidak dapat dibuka: ${error.message || String(error)}`, true);
+        message.classList.remove('hidden');
+      }
+    }
+
+    async function scanBarcodeFrame() {
+      if (!scannerActive) return;
+      const video = byId('scanner-video');
+      try {
+        if (video.readyState >= 2) {
+          const codes = await barcodeDetector.detect(video);
+          if (codes.length > 0) {
+            handleScannedBarcode(codes[0].rawValue);
+            return;
+          }
+        }
+      } catch (error) {
+        stopBarcodeScanner();
+        const message = byId('scan-message');
+        showMessage(message, `Scan barcode gagal: ${error.message || String(error)}`, true);
+        message.classList.remove('hidden');
+        return;
+      }
+      scannerFrame = requestAnimationFrame(scanBarcodeFrame);
+    }
+
+    function handleScannedBarcode(rawValue) {
+      if (!scannerActive) return;
+      scannerActive = false;
+      stopBarcodeScanner();
+      const nik = extractNIK(rawValue);
+      byId('lookup-nik').value = nik;
+      lookupBeneficiary(nik);
+    }
+
+    function stopBarcodeScanner() {
+      scannerActive = false;
+      if (scannerFrame) cancelAnimationFrame(scannerFrame);
+      scannerFrame = 0;
+      if (zxingControls) zxingControls.stop();
+      zxingControls = null;
+      zxingReader = null;
+      if (scannerStream) scannerStream.getTracks().forEach(track => track.stop());
+      scannerStream = null;
+      const video = byId('scanner-video');
+      video.pause();
+      video.srcObject = null;
+      video.classList.add('hidden');
+    }
+
+    function safeLocalFilePart(value) {
+      return String(value || 'Tanpa Nama')
+        .trim()
+        .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_')
+        .replace(/\s+/g, ' ');
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const match = String(dataUrl || '').match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/i);
+      if (!match) throw new Error('Foto lokal tidak memiliki format gambar yang valid.');
+      const binary = atob(match[2]);
+      const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+      return new Blob([bytes], { type: match[1].toLowerCase() });
+    }
+
+    async function writeLocalPhoto(kind, dataUrl, nik, nama, handles) {
+      const directoryKind = kind === 'kpm' ? 'kpm' : 'foto';
+      const directory = handles && handles[directoryKind];
+      if (!directory) return null;
+
+      let permission = typeof directory.queryPermission === 'function'
+        ? await directory.queryPermission({ mode: 'readwrite' })
+        : 'granted';
+      if (permission !== 'granted' && typeof directory.requestPermission === 'function') {
+        permission = await directory.requestPermission({ mode: 'readwrite' });
+      }
+      if (permission !== 'granted') throw new Error(`Izin tulis folder PGC/${kind === 'kpm' ? 'KPM' : 'Foto'} tidak tersedia.`);
+
+      const blob = dataUrlToBlob(dataUrl);
+      const mime = blob.type;
+      const extension = mime === 'image/png' ? '.png' : mime === 'image/webp' ? '.webp' : '.jpg';
+      const prefix = kind === 'kpm' ? 'KPM' : 'KTP';
+      const fileName = `${prefix}_${safeLocalFilePart(nik)}_${safeLocalFilePart(nama)}${extension}`;
+      try {
+        await directory.getFileHandle(fileName);
+        throw new Error(`File ${fileName} sudah ada. Foto tetap diamankan dalam penyimpanan terenkripsi aplikasi.`);
+      } catch (error) {
+        if (error.name !== 'NotFoundError') throw error;
+      }
+
+      const fileHandle = await directory.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      try {
+        await writable.write(blob);
+        await writable.close();
+      } catch (error) {
+        if (typeof writable.abort === 'function') await writable.abort();
+        throw error;
+      }
+      return { kind: directoryKind, name: fileName };
+    }
+
+    async function saveOfflinePayment(location) {
+      if (!window.PgcOffline || !offlineEncryptionKey) {
+        throw new Error('Penyimpanan terenkripsi offline belum siap. Masuk online kembali untuk menyiapkannya.');
+      }
+      const existing = await PgcOffline.getPending(currentUser.username, offlineEncryptionKey);
+      if (existing.some(payment => payment.nik === beneficiary.nik)) {
+        throw new Error('Pembayaran untuk NIK ini sudah menunggu upload. Periksa menu Belum Terupload sebelum mencoba lagi.');
+      }
+
+      const payment = {
+        nik: beneficiary.nik,
+        voucher: beneficiary.voucher,
+        nama: beneficiary.nama,
+        ktpPhoto,
+        kpmPhoto,
+        latitude: location.latitude,
+        longitude: location.longitude
+      };
+      const saved = await PgcOffline.savePending(currentUser.username, payment, offlineEncryptionKey);
+      const localPhotoFiles = [];
+      const warnings = [];
+      let handles = null;
+      try {
+        handles = await PgcOffline.getDirectoryHandles(currentUser.username);
+      } catch (error) {
+        warnings.push(`Folder PGC tidak dapat dibuka: ${error.message || String(error)}`);
+      }
+      if (!handles) warnings.push('Folder PGC belum disiapkan; foto tetap tersimpan terenkripsi di aplikasi.');
+
+      if (handles) {
+        for (const [kind, dataUrl] of [['ktp', ktpPhoto], ['kpm', kpmPhoto]]) {
+          try {
+            const file = await writeLocalPhoto(kind, dataUrl, beneficiary.nik, beneficiary.nama, handles);
+            if (file) localPhotoFiles.push(file);
+          } catch (error) {
+            warnings.push(error.message || String(error));
+          }
+        }
+      }
+
+      try {
+        await PgcOffline.savePending(currentUser.username, {
+          ...payment,
+          id: saved.id,
+          createdAt: saved.createdAt,
+          localPhotoFiles
+        }, offlineEncryptionKey);
+      } catch (error) {
+        await removeLocalPhotoFiles({ localPhotoFiles });
+        throw error;
+      }
+      return warnings;
+    }
+
+    byId('submit-payout').addEventListener('click', submitPayout);
+
+    async function submitPayout() {
+      if (!beneficiary || !ktpPhoto || !kpmPhoto) {
+        showMessage(byId('kpm-message'), 'Data penerima, foto KTP, dan foto penerima wajib lengkap.', true);
+        byId('kpm-message').classList.remove('hidden');
+        return;
+      }
+
+      const button = byId('submit-payout');
+      const message = byId('kpm-message');
+      button.disabled = true;
+      message.classList.add('hidden');
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true"></i> Mengirim...';
+      try {
+        const location = await getPayoutLocation();
+        if (navigator.onLine) {
+          try {
+            const result = await callApi({
+              action: 'payoutSubmit',
+              sessionToken: currentUser.sessionToken,
+              nik: beneficiary.nik,
+              ktpPhoto,
+              kpmPhoto,
+              latitude: location.latitude,
+              longitude: location.longitude
+            });
+            if (result.status !== 'success') throw new Error(result.message || 'Pembayaran gagal dikirim.');
+          } catch (error) {
+            if (!isNetworkFailure(error)) throw error;
+            const warnings = await saveOfflinePayment(location);
+            byId('done-title').textContent = 'Pembayaran tersimpan di perangkat';
+            byId('done-status').textContent = `Belum masuk database. Pembayaran akan diupload saat jaringan tersedia.${warnings.length ? ` ${warnings.join(' ')}` : ''}`;
+            byId('done-status').classList.remove('hidden');
+            byId('done-message').textContent = `${beneficiary.nama} · NIK ${beneficiary.nik}`;
+            showStep('done');
+            await loadPendingPayments();
+            return;
+          }
+        } else {
+          const warnings = await saveOfflinePayment(location);
+          byId('done-title').textContent = 'Pembayaran tersimpan di perangkat';
+          byId('done-status').textContent = `Belum masuk database. Pembayaran akan diupload saat jaringan tersedia.${warnings.length ? ` ${warnings.join(' ')}` : ''}`;
+          byId('done-status').classList.remove('hidden');
+          byId('done-message').textContent = `${beneficiary.nama} · NIK ${beneficiary.nik}`;
+          showStep('done');
+          await loadPendingPayments();
+          return;
+        }
+        byId('done-title').textContent = 'Pembayaran berhasil dicatat';
+        byId('done-status').classList.add('hidden');
+        byId('done-message').textContent = `${beneficiary.nama} · NIK ${beneficiary.nik}`;
+        showStep('done');
+      } catch (error) {
+        showMessage(message, getPayoutErrorMessage(error), true);
+        message.classList.remove('hidden');
+      } finally {
+        button.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1" aria-hidden="true"></i> Upload / Kirim';
+        button.disabled = !kpmPhoto;
+      }
+    }
+
+    function resetPayoutFlow() {
+      beneficiary = null;
+      ktpPhoto = '';
+      kpmPhoto = '';
+      byId('lookup-form').reset();
+      byId('ktp-file').value = '';
+      byId('kpm-file').value = '';
+      byId('ktp-preview').removeAttribute('src');
+      byId('kpm-preview').removeAttribute('src');
+      byId('ktp-preview').classList.add('hidden');
+      byId('kpm-preview').classList.add('hidden');
+      byId('offline-beneficiary-notice').classList.add('hidden');
+      byId('done-title').textContent = 'Pembayaran berhasil dicatat';
+      byId('done-status').classList.add('hidden');
+      byId('ktp-next').disabled = true;
+      byId('submit-payout').disabled = true;
+      byId('scan-message').classList.add('hidden');
+      byId('ktp-message').classList.add('hidden');
+      byId('kpm-message').classList.add('hidden');
+      showStep('scan');
+    }
+
+    byId('new-payout-button').addEventListener('click', resetPayoutFlow);
+    byId('logout-button').addEventListener('click', async () => {
+      stopBarcodeScanner();
+      stopPhotoCamera();
+      if (currentUser && currentUser.sessionToken) {
+        try {
+          await callApi({ action: 'payoutLogout', sessionToken: currentUser.sessionToken });
+        } catch (error) {
+          console.error('Sesi server tidak dapat diakhiri:', error);
+        }
+      }
+      const username = currentUser ? currentUser.username : '';
+      currentUser = null;
+      offlineEncryptionKey = '';
+      sessionStorage.removeItem('pgc-payout-user');
+      if (username) sessionStorage.removeItem(`pgc-offline-key:${username}`);
+      byId('login-form').reset();
+      byId('app-view').classList.add('hidden');
+      byId('login-view').classList.remove('hidden');
+    });
+
+    function restoreCachedLogin() {
+      try {
+        const savedUser = sessionStorage.getItem('pgc-payout-user');
+        if (!savedUser) return;
+        const user = JSON.parse(savedUser);
+        const key = user && user.username
+          ? sessionStorage.getItem(`pgc-offline-key:${user.username}`)
+          : null;
+        if (!user || !user.username || !key) return;
+        currentUser = user;
+        offlineEncryptionKey = key;
+        activateLoggedInUser();
+        setOfflineStatus(navigator.onLine
+          ? 'Sesi login dipulihkan dari tab ini. Memeriksa dan memperbarui cache serta pembayaran tertunda.'
+          : 'Sesi login dipulihkan dari tab ini. Aplikasi menggunakan data cache terenkripsi terakhir.');
+        if (navigator.onLine) {
+          refreshBeneficiaryCache();
+          syncPendingPayments();
+        }
+      } catch (error) {
+        console.error('Sesi login cache tidak dapat dipulihkan:', error);
+        setOfflineStatus(`Sesi login cache tidak dapat dipulihkan: ${error.message || String(error)}`, true);
+      }
+    }
+
+    window.addEventListener('online', () => {
+      updateNetworkStatus();
+      if (currentUser) syncPendingPayments();
+    });
+    window.addEventListener('offline', () => {
+      updateNetworkStatus();
+      setOfflineStatus('Jaringan terputus. Pembayaran tersimpan di perangkat dapat dilanjutkan dan diupload saat online.');
+    });
+    updateNetworkStatus();
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+      navigator.serviceWorker.register('./service-worker.js').catch(error => {
+        console.error('Service worker offline tidak dapat didaftarkan:', error);
+      });
+    }
+    restoreCachedLogin();
+  </script>
+</body>
+</html>

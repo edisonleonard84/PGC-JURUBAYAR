@@ -1,0 +1,17 @@
+{
+  "name": "Aplikasi PGC Pembayaran",
+  "short_name": "PGC Bayar",
+  "start_url": "./petugas_bayar.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./PosIND_Main%20Color.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
