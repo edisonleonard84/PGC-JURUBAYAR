@@ -64,6 +64,10 @@
             Belum Terupload
             <span id="pending-count" class="rounded-full bg-slate-700 px-2 py-0.5 text-xs">0</span>
           </button>
+          <button id="refresh-app-data-button" type="button" class="inline-flex items-center gap-2 rounded px-3 py-1.5 text-sm hover:bg-slate-800 disabled:opacity-50">
+            <i class="fa-solid fa-rotate text-orange-300" aria-hidden="true"></i>
+            Refresh Data
+          </button>
         </div>
       </nav>
     </header>
@@ -257,7 +261,7 @@
         <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 class="text-xl font-semibold">Pembayaran Belum Terupload</h2>
-            <p class="mt-1 text-sm text-slate-500">Pembayaran offline tersimpan terenkripsi di perangkat sampai server mengonfirmasi upload.</p>
+            <p class="mt-1 text-sm text-slate-500">Pembayaran offline tersimpan terenkripsi di perangkat sampai server mengonfirmasi upload. Jika lokasi belum tersedia, lokasi akan diambil saat upload.</p>
           </div>
           <button id="retry-pending-button" type="button" class="rounded bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
             <i class="fa-solid fa-cloud-arrow-up mr-1" aria-hidden="true"></i>
@@ -290,6 +294,7 @@
     const OFFLINE_CACHE_PAGE_SIZE = 250;
     let currentUser = null;
     let offlineEncryptionKey = '';
+    let activeMenu = 'awal';
     let beneficiary = null;
     let ktpPhoto = '';
     let kpmPhoto = '';
@@ -573,6 +578,7 @@
     }
 
     function setActiveMenu(menu) {
+      activeMenu = menu;
       ['awal', 'pembayaran', 'rincian', 'pending'].forEach(name => {
         byId(`menu-${name}`).classList.toggle('hidden', name !== menu);
       });
@@ -620,6 +626,36 @@
     byId('sync-beneficiaries-button').addEventListener('click', refreshBeneficiaryCache);
     byId('choose-pgc-folder-button').addEventListener('click', preparePgcFolders);
     byId('retry-pending-button').addEventListener('click', syncPendingPayments);
+    byId('refresh-app-data-button').addEventListener('click', refreshAppData);
+
+    async function refreshAppData() {
+      if (!currentUser) {
+        setOfflineStatus('Login diperlukan untuk memperbarui data.', true);
+        return;
+      }
+
+      const button = byId('refresh-app-data-button');
+      button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-orange-300" aria-hidden="true"></i> Memuat...';
+      try {
+        await refreshBeneficiaryCache();
+        await loadPendingPayments();
+        if (activeMenu === 'rincian') {
+          if (navigator.onLine) {
+            await loadPaymentReport();
+          } else {
+            showMessage(byId('payment-report-message'), 'Tidak ada jaringan. Rincian pembayaran belum dapat diperbarui.', true);
+            byId('payment-report-message').classList.remove('hidden');
+          }
+        } else if (activeMenu === 'pending') {
+          if (navigator.onLine) await syncPendingPayments();
+          else showPendingStatus('Tidak ada jaringan. Data antrean lokal telah dimuat; upload akan dicoba saat online.', true);
+        }
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="fa-solid fa-rotate text-orange-300" aria-hidden="true"></i> Refresh Data';
+      }
+    }
 
     async function refreshBeneficiaryCache() {
       if (cacheSyncInProgress) return;
@@ -781,11 +817,29 @@
         let uploaded = 0;
         let failed = 0;
         const cleanupWarnings = [];
+        let currentSyncLocation = null;
         for (const payment of pending) {
           if (!navigator.onLine) {
             failed += 1;
             break;
           }
+          let location = null;
+          if (Number.isFinite(payment.latitude) && Number.isFinite(payment.longitude)) {
+            location = { latitude: payment.latitude, longitude: payment.longitude };
+          } else {
+            try {
+              if (!currentSyncLocation) currentSyncLocation = await getPayoutLocation();
+              location = currentSyncLocation;
+            } catch (error) {
+              await PgcOffline.savePending(currentUser.username, {
+                ...payment,
+                lastError: getPayoutErrorMessage(error)
+              }, offlineEncryptionKey);
+              failed += 1;
+              break;
+            }
+          }
+
           let result;
           try {
             result = await callApi({
@@ -794,8 +848,8 @@
               nik: payment.nik,
               ktpPhoto: payment.ktpPhoto,
               kpmPhoto: payment.kpmPhoto,
-              latitude: payment.latitude,
-              longitude: payment.longitude
+              latitude: location.latitude,
+              longitude: location.longitude
             });
             if (result.status !== 'success') throw new Error(result.message || 'Server menolak pembayaran.');
           } catch (error) {
@@ -1309,8 +1363,8 @@
         nama: beneficiary.nama,
         ktpPhoto,
         kpmPhoto,
-        latitude: location.latitude,
-        longitude: location.longitude
+        latitude: location ? location.latitude : null,
+        longitude: location ? location.longitude : null
       };
       const saved = await PgcOffline.savePending(currentUser.username, payment, offlineEncryptionKey);
       const localPhotoFiles = [];
@@ -1363,8 +1417,15 @@
       message.classList.add('hidden');
       button.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true"></i> Mengirim...';
       try {
-        const location = await getPayoutLocation();
+        let location = null;
         if (navigator.onLine) {
+          try {
+            location = await getPayoutLocation();
+          } catch (error) {
+            if (navigator.onLine) throw error;
+          }
+        }
+        if (navigator.onLine && location) {
           try {
             const result = await callApi({
               action: 'payoutSubmit',
@@ -1380,7 +1441,7 @@
             if (!isNetworkFailure(error)) throw error;
             const warnings = await saveOfflinePayment(location);
             byId('done-title').textContent = 'Pembayaran tersimpan di perangkat';
-            byId('done-status').textContent = `Belum masuk database. Pembayaran akan diupload saat jaringan tersedia.${warnings.length ? ` ${warnings.join(' ')}` : ''}`;
+            byId('done-status').textContent = `Belum masuk database. Pembayaran akan diupload saat jaringan tersedia. Jika lokasi belum tersedia, lokasi akan diambil saat upload.${warnings.length ? ` ${warnings.join(' ')}` : ''}`;
             byId('done-status').classList.remove('hidden');
             byId('done-message').textContent = `${beneficiary.nama} · NIK ${beneficiary.nik}`;
             showStep('done');
@@ -1390,7 +1451,7 @@
         } else {
           const warnings = await saveOfflinePayment(location);
           byId('done-title').textContent = 'Pembayaran tersimpan di perangkat';
-          byId('done-status').textContent = `Belum masuk database. Pembayaran akan diupload saat jaringan tersedia.${warnings.length ? ` ${warnings.join(' ')}` : ''}`;
+          byId('done-status').textContent = `Belum masuk database. Pembayaran akan diupload saat jaringan tersedia. Jika lokasi belum tersedia, lokasi akan diambil saat upload.${warnings.length ? ` ${warnings.join(' ')}` : ''}`;
           byId('done-status').classList.remove('hidden');
           byId('done-message').textContent = `${beneficiary.nama} · NIK ${beneficiary.nik}`;
           showStep('done');
