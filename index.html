@@ -103,16 +103,17 @@
 
       <section id="step-scan" class="flow-step rounded-xl bg-white p-5 shadow sm:p-6">
         <h2 class="text-xl font-semibold">Cari data penerima</h2>
-        <p class="mt-1 text-sm text-slate-500">Scan barcode NIK atau masukkan 16 angka NIK secara manual.</p>
+        <p class="mt-1 text-sm text-slate-500">Scan barcode atau QR NIK/nomor voucher, atau cari menggunakan NIK 16 digit maupun nomor voucher.</p>
 
         <div class="mt-5 space-y-3">
           <button id="scan-button" type="button" class="inline-flex items-center gap-2 rounded bg-slate-800 px-4 py-2 text-white hover:bg-slate-700">
             <i class="fa-solid fa-camera" aria-hidden="true"></i>
-            Scan barcode
+            Scan barcode / QR
           </button>
           <video id="scanner-video" class="hidden max-h-72 w-full rounded-lg bg-black object-contain" playsinline muted></video>
+          <p id="scan-hint" class="hidden text-sm text-slate-600">Arahkan kamera ke kode dengan pencahayaan cukup. Pemindaian dan pembacaan foto dilakukan di perangkat.</p>
           <form id="lookup-form" class="flex flex-col gap-2 sm:flex-row">
-            <input id="lookup-nik" type="text" inputmode="numeric" autocomplete="off" maxlength="16" pattern="[0-9]{16}" required placeholder="Masukkan NIK/Voucher 16 digit" class="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input id="lookup-identifier" type="text" inputmode="text" autocomplete="off" maxlength="64" required aria-label="NIK atau nomor voucher" placeholder="Masukkan NIK 16 digit atau Nomor Voucher" class="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500">
             <button id="lookup-button" type="submit" class="rounded bg-blue-600 px-5 py-2.5 font-semibold text-white hover:bg-blue-700 disabled:opacity-50">
               Cari Data
             </button>
@@ -329,6 +330,8 @@
     const API_URL = 'https://script.google.com/macros/s/AKfycbwH-xVg5N_OlaE7mXnZamLhKIHI8cV343BAYL6qKdpnAwmAjFih6HpsemWxK7-6NXwCTQ/exec';
     const PHOTO_MAX_BYTES = 4 * 1024 * 1024;
     const OFFLINE_CACHE_PAGE_SIZE = 250;
+    // DecodeHintType is not exported by the pinned UMD bundle; TRY_HARDER is enum value 3.
+    const ZXING_TRY_HARDER_HINT = 3;
     let currentUser = null;
     let offlineEncryptionKey = '';
     let offlineLoginNeedsReauth = false;
@@ -339,10 +342,7 @@
     let payoutRecipient = null;
     let ktpPhoto = '';
     let kpmPhoto = '';
-    let scannerStream = null;
     let scannerActive = false;
-    let scannerFrame = 0;
-    let barcodeDetector = null;
     let zxingReader = null;
     let zxingControls = null;
     let zxingBrowserPromise = null;
@@ -581,16 +581,16 @@
 
     byId('lookup-form').addEventListener('submit', async event => {
       event.preventDefault();
-      await lookupBeneficiary(byId('lookup-nik').value);
+      await lookupBeneficiary(byId('lookup-identifier').value);
     });
 
-    async function lookupBeneficiary(rawNik) {
-      const identifier = extractNIK(rawNik);
+    async function lookupBeneficiary(rawIdentifier) {
+      const identifier = String(rawIdentifier || '').trim();
       const button = byId('lookup-button');
       const message = byId('scan-message');
       message.classList.add('hidden');
-      if (!/^\d{16}$/.test(identifier)) {
-        showMessage(message, 'Masukkan NIK atau voucher yang terdiri dari 16 angka.', true);
+      if (!identifier || identifier.length > 64 || /[\u0000-\u001f\u007f]/.test(identifier)) {
+        showMessage(message, 'Masukkan NIK 16 digit atau nomor voucher yang valid.', true);
         message.classList.remove('hidden');
         return;
       }
@@ -607,7 +607,7 @@
             const result = await callApi({
               action: 'payoutFindKpm',
               sessionToken: currentUser.sessionToken,
-              nik: identifier
+              identifier
             });
             if (result.status !== 'success') throw new Error(result.message || 'Data tidak ditemukan.');
             data = result.data;
@@ -642,10 +642,12 @@
         throw new Error('Cache offline belum tersedia. Sambungkan internet dan sinkronkan data KPM terlebih dahulu.');
       }
       const cached = await PgcOffline.getCachedBeneficiaries(currentUser.username, offlineEncryptionKey);
-      const digitsOnly = value => String(value || '').replace(/\D/g, '');
+      const searchNik = normalizeNIK(identifier);
+      const canSearchNik = /^[\d\s-]+$/.test(identifier) && /^\d{16}$/.test(searchNik);
+      const searchVoucher = identifier.trim().toUpperCase();
       const matches = cached.filter(record =>
-        digitsOnly(record.nik) === identifier ||
-        digitsOnly(record.voucher) === identifier
+        (canSearchNik && normalizeNIK(record.nik) === searchNik) ||
+        String(record.voucher || '').trim().toUpperCase() === searchVoucher
       );
       if (matches.length === 0) {
         throw new Error('Data tidak ditemukan di cache offline. Sambungkan internet untuk memperbarui data KPM.');
@@ -1487,13 +1489,13 @@
 
       zxingBrowserPromise = new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'https://unpkg.com/@zxing/browser@0.1.5';
+        script.src = './vendor/zxing-browser.min.js';
         script.async = true;
         script.onload = () => {
-          if (window.ZXingBrowser) resolve(window.ZXingBrowser);
+          if (window.ZXingBrowser && window.ZXingBrowser.BrowserMultiFormatReader) resolve(window.ZXingBrowser);
           else reject(new Error('Pemindai barcode tidak berhasil dimuat.'));
         };
-        script.onerror = () => reject(new Error('Library pemindai tidak dapat dimuat. Periksa koneksi internet.'));
+        script.onerror = () => reject(new Error('File pemindai tidak tersedia. Perbarui aplikasi atau muat ulang halaman.'));
         document.head.appendChild(script);
       }).catch(error => {
         zxingBrowserPromise = null;
@@ -1506,6 +1508,7 @@
     async function startBarcodeScanner() {
       const message = byId('scan-message');
       message.classList.add('hidden');
+      if (scannerActive) return;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         const reason = window.isSecureContext
           ? 'Browser atau perangkat ini tidak menyediakan akses kamera.'
@@ -1518,27 +1521,30 @@
       try {
         const video = byId('scanner-video');
         video.classList.remove('hidden');
-        if (typeof BarcodeDetector !== 'undefined') {
-          const formats = await BarcodeDetector.getSupportedFormats();
-          barcodeDetector = new BarcodeDetector({ formats });
-          scannerStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-          video.srcObject = scannerStream;
-          await video.play();
-          scannerActive = true;
-          scanBarcodeFrame();
-        } else {
-          const zxing = await loadZXingBrowser();
-          zxingReader = new zxing.BrowserMultiFormatReader();
-          scannerActive = true;
-          zxingControls = await zxingReader.decodeFromConstraints(
-            { video: { facingMode: { ideal: 'environment' } }, audio: false },
-            video,
-            result => {
-              if (result && scannerActive) handleScannedBarcode(result.getText());
-            }
-          );
-          if (!scannerActive) stopBarcodeScanner();
-        }
+        byId('scan-hint').classList.remove('hidden');
+        scannerActive = true;
+        const zxing = await loadZXingBrowser();
+        if (!scannerActive) return;
+        const hints = new Map([[ZXING_TRY_HARDER_HINT, true]]);
+        zxingReader = new zxing.BrowserMultiFormatReader(hints, {
+          delayBetweenScanAttempts: 250,
+          delayBetweenScanSuccess: 500
+        });
+        zxingControls = await zxingReader.decodeFromConstraints(
+          {
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            },
+            audio: false
+          },
+          video,
+          result => {
+            if (result && scannerActive) handleScannedBarcode(result.getText());
+          }
+        );
+        if (!scannerActive) stopBarcodeScanner();
       } catch (error) {
         stopBarcodeScanner();
         showMessage(message, `Kamera tidak dapat dibuka: ${error.message || String(error)}`, true);
@@ -1546,49 +1552,34 @@
       }
     }
 
-    async function scanBarcodeFrame() {
-      if (!scannerActive) return;
-      const video = byId('scanner-video');
-      try {
-        if (video.readyState >= 2) {
-          const codes = await barcodeDetector.detect(video);
-          if (codes.length > 0) {
-            handleScannedBarcode(codes[0].rawValue);
-            return;
-          }
-        }
-      } catch (error) {
-        stopBarcodeScanner();
-        const message = byId('scan-message');
-        showMessage(message, `Scan barcode gagal: ${error.message || String(error)}`, true);
-        message.classList.remove('hidden');
-        return;
-      }
-      scannerFrame = requestAnimationFrame(scanBarcodeFrame);
-    }
-
     function handleScannedBarcode(rawValue) {
       if (!scannerActive) return;
       scannerActive = false;
       stopBarcodeScanner();
-      const nik = extractNIK(rawValue);
-      byId('lookup-nik').value = nik;
-      lookupBeneficiary(nik);
+      applyScannedBarcode(rawValue);
+    }
+
+    function applyScannedBarcode(rawValue) {
+      const identifier = extractNIK(rawValue);
+      byId('lookup-identifier').value = identifier;
+      byId('lookup-identifier').focus();
+      const message = byId('scan-message');
+      showMessage(message, 'Barcode berhasil dipindai. Periksa isinya, lalu klik Cari Data.');
+      message.classList.remove('hidden');
     }
 
     function stopBarcodeScanner() {
       scannerActive = false;
-      if (scannerFrame) cancelAnimationFrame(scannerFrame);
-      scannerFrame = 0;
       if (zxingControls) zxingControls.stop();
       zxingControls = null;
       zxingReader = null;
-      if (scannerStream) scannerStream.getTracks().forEach(track => track.stop());
-      scannerStream = null;
       const video = byId('scanner-video');
+      const stream = video.srcObject;
+      if (stream) stream.getTracks().forEach(track => track.stop());
       video.pause();
       video.srcObject = null;
       video.classList.add('hidden');
+      byId('scan-hint').classList.add('hidden');
     }
 
     function safeLocalFilePart(value) {
